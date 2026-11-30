@@ -2468,12 +2468,30 @@ final class SkinLibrary {
         return !raw.isEmpty && directory.standardizedFileURL.path != defaultDirectory.standardizedFileURL.path
     }
 
+    /// Skins shipped inside KuroCat.app (copied there by build.sh); always listed, never renamed or deleted.
+    static var bundledDirectory: URL? {
+        Bundle.main.resourceURL?.appendingPathComponent("Skins", isDirectory: true)
+    }
+
+    private(set) var bundledIds: Set<String> = []
+
+    /// Skins the user imported into the skins folder (rename / delete only applies to these).
+    var importedSkins: [SkinSpec] { skins.filter { !bundledIds.contains($0.id) } }
+
+    func isBundled(_ id: String) -> Bool { bundledIds.contains(id) }
+
+    private static func loadSkins(in directory: URL?) -> [SkinSpec] {
+        guard let directory else { return [] }
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "kurocat" }.compactMap { try? SkinSpec.load(contentsOf: $0) }
+    }
+
     func reload() {
-        let fm = FileManager.default
-        let files = (try? fm.contentsOfDirectory(at: Self.directory, includingPropertiesForKeys: nil)) ?? []
-        skins = files.filter { $0.pathExtension == "kurocat" }
-            .compactMap { try? SkinSpec.load(contentsOf: $0) }
-            .sorted { $0.name < $1.name }
+        let imported = Self.loadSkins(in: Self.directory)
+        let importedIds = Set(imported.map(\.id))
+        let bundled = Self.loadSkins(in: Self.bundledDirectory).filter { !importedIds.contains($0.id) }
+        bundledIds = Set(bundled.map(\.id))
+        skins = (imported + bundled).sorted { $0.name < $1.name }
         revision += 1
     }
 

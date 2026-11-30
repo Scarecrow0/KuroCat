@@ -89,6 +89,11 @@ shutil.rmtree(iconset)
 PYEOF
 fi
 
+# Skins bundled into the app: listed in the skin menu out of the box, never renamed or deleted.
+mkdir -p "$RES_DIR/Skins"
+rm -f "$RES_DIR/Skins/"*.kurocat
+cp "$ROOT/skins/lihua.kurocat" "$ROOT/skins/pomeranian.kurocat" "$RES_DIR/Skins/"
+
 SWIFT_SOURCES=(
     "$ROOT/Sources/KeyMap.swift"
     "$ROOT/Sources/InputEngine.swift"

@@ -623,10 +623,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let openDirItem = NSMenuItem(title: tr("打开皮肤文件夹", "Open Skins Folder", "Открыть папку скинов"), action: #selector(openSkinsFolder), keyEquivalent: "")
         openDirItem.target = self
         coatMenu.addItem(openDirItem)
-        if !library.skins.isEmpty {
+        if !library.importedSkins.isEmpty {
             coatMenu.addItem(.separator())
             let renameMenu = NSMenu()
-            for skin in library.skins {
+            for skin in library.importedSkins {
                 let item = NSMenuItem(title: "✏️ " + library.displayName(for: skin), action: #selector(renameCustomSkin(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = skin.id
@@ -637,7 +637,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             coatMenu.addItem(renameParent)
 
             let deleteMenu = NSMenu()
-            for skin in library.skins {
+            for skin in library.importedSkins {
                 let delTitle = "🗑 " + library.displayName(for: skin)
                 let item = NSMenuItem(title: delTitle, action: #selector(deleteCustomSkin(_:)), keyEquivalent: "")
                 item.attributedTitle = NSAttributedString(

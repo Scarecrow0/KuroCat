@@ -277,6 +277,7 @@ All defaults = today's Classic Black Cat. Scaling is always relative to the **cu
   - macOS: `~/Library/Application Support/KuroCat/skins/`
   - Windows: `%APPDATA%\KuroCat\skins\`
   - Linux: `$XDG_DATA_HOME/kurocat/skins/` (default `~/.local/share/kurocat/skins/`)
+- Skins bundled with the app (macOS: `build.sh` copies `skins/lihua.kurocat` and `skins/pomeranian.kurocat` into `KuroCat.app/Contents/Resources/Skins/`) are listed in the "Cat Skin" submenu out of the box and can't be renamed or deleted; importing the same file makes it a regular imported skin.
 - Imported skins are listed in the "Cat Skin" submenu and can be removed with "Delete Imported Skin"; the choice is remembered (setting `customSkin`), and the app falls back to a built-in coat if the file goes missing.
 - When validation fails, the reason is shown in the current UI language, e.g. `palette.nose color must be #RRGGBB or #RRGGBBAA, got "pink"`.
   With the Dressing Room open it appears in the red status line of the window; when the file is dropped onto the cat, a dialog pops up. On success a green "✓ Now wearing "…"" is shown.

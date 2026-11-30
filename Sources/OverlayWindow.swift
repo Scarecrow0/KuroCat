@@ -1680,7 +1680,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         root.addSubview(titleLbl)
 
         let activeName = s.activeSkin.localizedName
-        let customCount = SkinLibrary.shared.skins.count
+        let customCount = SkinLibrary.shared.importedSkins.count
         let subText = customCount > 0
             ? tr("当前皮肤：\(activeName) · 已导入 \(customCount) 款", "Active: \(activeName) · \(customCount) imported", "Текущий: \(activeName) · импортировано: \(customCount)")
             : tr("当前皮肤：\(activeName)", "Active: \(activeName)", "Текущий: \(activeName)")
@@ -1758,6 +1758,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             addCard(rows: 8) { card, rh in
                 // Row 0: Cat Skin + inline Rename / Delete (only when custom skin active)
                 let hasCustomActive = !s.customSkin.isEmpty && SkinLibrary.shared.skin(id: s.customSkin) != nil
+                    && !SkinLibrary.shared.isBundled(s.customSkin)
                 card.addSubview(makeLabel(tr("猫咪皮肤", "Cat Skin", "Скин кота"), yPos: 3, width: 80))
                 let popup = NSPopUpButton(frame: NSRect(x: 104, y: 9, width: hasCustomActive ? 248 : 360, height: 24), pullsDown: false)
                 skinIds = []
@@ -2494,13 +2495,13 @@ final class SkinBatchDeleteWindowController: NSWindowController, NSWindowDelegat
 
     func refresh() {
         guard window?.isVisible == true else { return }
-        let validIds = Set(SkinLibrary.shared.skins.map { $0.id })
+        let validIds = Set(SkinLibrary.shared.importedSkins.map { $0.id })
         selectedIds = selectedIds.intersection(validIds)
         rebuildListRows()
     }
 
     private func filteredSkins() -> [SkinSpec] {
-        let all = SkinLibrary.shared.skins
+        let all = SkinLibrary.shared.importedSkins
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !q.isEmpty else { return all }
         return all.filter {
@@ -2599,7 +2600,7 @@ final class SkinBatchDeleteWindowController: NSWindowController, NSWindowDelegat
         doc.subviews.forEach { $0.removeFromSuperview() }
 
         let skins = filteredSkins()
-        let total = SkinLibrary.shared.skins.count
+        let total = SkinLibrary.shared.importedSkins.count
         let innerW = doc.frame.width
         let activeId = CatSettings.shared.customSkin
 
@@ -2740,7 +2741,7 @@ final class SkinBatchDeleteWindowController: NSWindowController, NSWindowDelegat
     }
 
     @objc private func onConfirmDelete() {
-        let ordered = SkinLibrary.shared.skins.map(\.id).filter { selectedIds.contains($0) }
+        let ordered = SkinLibrary.shared.importedSkins.map(\.id).filter { selectedIds.contains($0) }
         guard !ordered.isEmpty else { return }
         _ = onBatchDelete?(ordered)
     }

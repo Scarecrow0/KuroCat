@@ -271,6 +271,7 @@ KuroCat 的猫是**实时绘制的矢量**（头会转、爪子会去够键盘�
   - macOS：`~/Library/Application Support/KuroCat/skins/`
   - Windows：`%APPDATA%\KuroCat\skins\`
   - Linux：`$XDG_DATA_HOME/kurocat/skins/`（缺省 `~/.local/share/kurocat/skins/`）
+- 随 App 内置的皮肤（macOS：`build.sh` 把 `skins/lihua.kurocat`、`skins/pomeranian.kurocat` 复制到 `KuroCat.app/Contents/Resources/Skins/`）开箱即列在「猫咪皮肤」子菜单里，不能改名或删除；用户导入同一文件时按导入的处理。
 - 导入的皮肤列在「猫咪皮肤」子菜单里，可在「删除皮肤」里删除；选择会被记住（配置项 `customSkin`），文件丢失时自动回到内置毛色。
 - 校验失败时用当前界面语言给出原因，例如：`palette.nose 颜色格式应为 #RRGGBB 或 #RRGGBBAA，现在是 "pink"`——
   换装间开着时显示在窗口里的红色状态行，直接拖到小猫身上时弹出对话框；成功时显示绿色的「✓ 已换上「…」」。
