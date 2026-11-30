@@ -250,7 +250,21 @@ All defaults = today's Classic Black Cat. Scaling is always relative to the **cu
   - `headTop`: top of the head `head (0,-30)`; `face`: center of the face `head (0,4)`. Both move with head turns, rotate with head tilt and are squeezed horizontally by the turn angle;
   - `neck`: neck `body (0,-64)`, follows the body lean;
   - `tailTip`: tail tip, moves with the wagging (the sticker itself stays upright).
+  - The following anchors are macOS-only for now; Windows / Linux skip them. They build a whole pet out of un-clipped images
+    (unlike `partTextures`, which are clipped to the vector silhouette); see `skins/pomeranian.kurocat`:
+  - `tail`: whole-tail replacement placed like `tailTip`, shown only while the tail is behind the body; when the tail curls in front
+    (lying down, tail key press) the sticker fades out and the vector tail takes over;
+  - `body`: torso `body (0,-44)`, scales with breathing squash and follows only 30% of the body lean (a rotated photo looks tipped over);
+    drawn above the torso and below the hind foot and front paws (hangs below the neck while dragged);
+  - `leftArm` / `rightArm` / `hindLeg`: an **upright** limb image (top = shoulder / hip, bottom = paw) with the paw pinned to the paw position
+    and pointing toward the shoulder; follows sitting, typing, mouse and kicking. `scale` sets the thickness; the length keeps the image's own
+    proportions (±15% with the reach, so a long reach starts the limb out of the torso fur); `offsetY` adds length, `offsetX` shifts sideways.
+    The vector limb is not drawn when a limb sticker is present.
 - `offsetX/offsetY`: offset in the anchor's part space, −120 … 120; `rotation`: extra rotation in degrees, −180 … 180.
+- `state` (optional): `"idle"` / `"active"` / `"eyesClosed"` for multiple expressions. A sticker with a `state` is drawn only in that state:
+  closed eyes (blink, sleep, head pets) prefer `eyesClosed`; typing, mouse, hunting, music, being dragged and back pets (plus 1.2 s after)
+  use `active`; otherwise `idle`. Missing states fall back in the order `idle → active → eyesClosed`. Stickers without `state` are always drawn.
+  Supported on all three platforms.
 - Stickers are drawn above the eyes / whiskers and below the front paws.
 
 ## 8. In-app behavior

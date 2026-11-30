@@ -895,7 +895,7 @@ enum CatRenderer {
         } else if !tailInFront {
             drawTail(in: ctx, seatX: seatX, seatY: seatY, physics: physics, skin: skin, tStart: 0, tEnd: 1)
             if !skin.decorations.isEmpty {
-                drawDecorations(in: ctx, seatX: seatX, seatY: seatY, head: localHeadCenter, physics: physics, skin: skin, anchors: [.tailTip])
+                drawDecorations(in: ctx, seatX: seatX, seatY: seatY, head: localHeadCenter, physics: physics, skin: skin, anchors: [.tailTip, .tail])
             }
         } else if tailSplitT > 0.01 {
             drawTail(in: ctx, seatX: seatX, seatY: seatY, physics: physics, skin: skin, tStart: 0, tEnd: tailSplitT)
@@ -914,6 +914,11 @@ enum CatRenderer {
             physics: physics,
             skin: skin
         )
+
+        // 5b. Body stickers sit on the torso but beneath the hind foot and front paws
+        if !skin.decorations.isEmpty {
+            drawDecorations(in: ctx, seatX: seatX, seatY: seatY, head: localHeadCenter, physics: physics, skin: skin, anchors: [.body])
+        }
 
         // 6. Hind Foot (3rd simultaneous key easter egg!)
         if holdingGamepad {
@@ -4135,6 +4140,14 @@ enum CatRenderer {
             y: (hip.y + target.y) * 0.5 - 8 * hlReach
         )
 
+        let shownState = decorationState(physics: physics, skin: skin)
+        if let deco = skin.decorations.first(where: { $0.anchor == .hindLeg && ($0.state == nil || $0.state == shownState) }) {
+            if !outlineOnly {
+                drawLimbSticker(in: ctx, deco, from: hip, to: target, alpha: max(0, min(1, physics.hindFootActive.value)))
+            }
+            return
+        }
+
         drawLimb(
             in: ctx,
             start: hip,
@@ -4968,12 +4981,33 @@ enum CatRenderer {
 
     // MARK: - Decorations (anchored PNG stickers)
 
+    // Typing toggles paw flags on every key; hold "active" briefly so expression stickers don't flicker.
+    // physics.time restarts whenever a new CatPhysics is created (previews), so a far-future deadline is reset.
+    private static var decorationActiveUntil: CGFloat = -1
+
+    private static func decorationState(physics: CatPhysics, skin: SkinSpec) -> SkinDecorationState? {
+        let available = Set(skin.decorations.compactMap { $0.state })
+        if available.isEmpty { return nil }
+        let busy = physics.leftPawTyping || physics.rightPawTyping || physics.huntIntensity.value > 0.3
+            || physics.musicIntensity > 0.3 || physics.scruffDrag.value > 0.3 || physics.petBodyIntensity > 0.35
+        if busy { decorationActiveUntil = physics.time + 1.2 }
+        if physics.time < decorationActiveUntil - 5 { decorationActiveUntil = -1 }
+        let active = physics.time < decorationActiveUntil
+        var order: [SkinDecorationState] = []
+        if physics.effectiveEyeClosure > 0.5 { order.append(.eyesClosed) }
+        if active { order.append(.active) }
+        order += [.idle, .active, .eyesClosed]
+        return order.first { available.contains($0) }
+    }
+
     private static func drawDecorations(in ctx: CGContext, seatX: CGFloat, seatY: CGFloat, head: CGPoint, physics: CatPhysics, skin: SkinSpec,
                                         neckOverride: CGPoint? = nil, tailTipOverride: CGPoint? = nil,
                                         anchors: Set<SkinAnchorPoint>? = nil) {
         let yawRad = physics.headYaw.value * KuroRig.yawPerUnit, pitchRad = physics.headPitch.value * KuroRig.pitchPerUnit
+        let shownState = decorationState(physics: physics, skin: skin)
         for deco in skin.decorations {
             if let anchors = anchors, !anchors.contains(deco.anchor) { continue }
+            if let state = deco.state, state != shownState { continue }
             var at = CGPoint.zero
             var rot: CGFloat = 0, kx: CGFloat = 1, ky: CGFloat = 1
             switch deco.anchor {
@@ -4995,17 +5029,37 @@ enum CatRenderer {
                     at = CGPoint(x: rawPt.x, y: rawPt.y + chinDrop)
                     rot = physics.bodyTilt.value
                 }
-            case .tailTip:
+            case .tailTip, .tail:
                 if let t = tailTipOverride {
                     at = CGPoint(x: t.x + deco.offsetX, y: t.y + deco.offsetY)
                 } else {
                     let curve = tailCurve(seatX: seatX, seatY: seatY, physics: physics, skin: skin)
                     at = CGPoint(x: curve.tip.x + deco.offsetX, y: curve.tip.y + deco.offsetY)
                 }
+            case .body:
+                if let n = neckOverride {
+                    at = CGPoint(x: n.x + deco.offsetX, y: n.y + 20 + deco.offsetY)
+                } else {
+                    let lie = max(0, min(1, physics.lieIntensity.value))
+                    let lieS = lie * lie * (3.0 - 2.0 * lie)
+                    at = bodyPoint(CGPoint(x: deco.offsetX, y: -44 + deco.offsetY), skin: skin, seatX: seatX, seatY: seatY, physics: physics)
+                    // A rotated photo torso reads as "leaning over"; keep it mostly upright.
+                    rot = physics.bodyTilt.value * 0.3
+                    kx = (1 + (1 - physics.bodySquash.value) * KuroRig.squashWiden) * (1.0 + lieS * KuroRig.lieWiden)
+                    ky = physics.bodySquash.value * (1.0 - lieS * KuroRig.lieSquash)
+                }
+            case .leftArm, .rightArm, .hindLeg:
+                continue   // stretched along the limb by drawFrontPaws / drawHindFoot
+            }
+            var alpha: CGFloat = 1
+            if deco.anchor == .tail {
+                alpha = 1 - smoothstep(0.2, 0.45, max(0, min(1, physics.lieIntensity.value)))
+                if alpha <= 0.01 { continue }
             }
             let scale = 0.5 * deco.scale   // stickers are authored at 2x: 1 image px = 0.5 canvas units
             let w = CGFloat(deco.image.width), h = CGFloat(deco.image.height)
             ctx.saveGState()
+            if alpha < 0.995 { ctx.setAlpha(alpha) }
             ctx.translateBy(x: at.x, y: at.y)
             ctx.rotate(by: rot + deco.rotation * .pi / 180)
             ctx.scaleBy(x: scale * kx, y: scale * ky)
@@ -5076,8 +5130,29 @@ enum CatRenderer {
         let idleAlpha: CGFloat = 1.0 - smoothstep(0.48, 0.78, lieS)
 
         let elbowFlare = (armLen - 1.0) * 18.0
+        let shownState = decorationState(physics: physics, skin: skin)
+        func armSticker(_ anchor: SkinAnchorPoint) -> SkinDecoration? {
+            skin.decorations.first { $0.anchor == anchor && ($0.state == nil || $0.state == shownState) }
+        }
+        let leftSticker = armSticker(.leftArm), rightSticker = armSticker(.rightArm)
+        let leftIdle = gamepad ? physics.gamepad.leftLift < 0.055 : (lDist < 6.0 && !physics.leftPawOnMouse && !physics.leftPawTyping)
+        let rightIdle = gamepad ? physics.gamepad.rightLift < 0.055 : (rDist < 6.0 && !physics.rightPawTyping)
+        if let deco = leftSticker {
+            if !outlineOnly {
+                if leftIdle { if idleAlpha > 0.01 { drawLimbSticker(in: ctx, deco, from: leftIdleTop, to: CGPoint(x: seatX - idleBotX, y: idleBotY), alpha: idleAlpha) } }
+                else { drawLimbSticker(in: ctx, deco, from: leftShoulder, to: lPos, alpha: 1) }
+            }
+        }
+        if let deco = rightSticker {
+            if !outlineOnly {
+                if rightIdle { if idleAlpha > 0.01 { drawLimbSticker(in: ctx, deco, from: rightIdleTop, to: CGPoint(x: seatX + idleBotX, y: idleBotY), alpha: idleAlpha) } }
+                else { drawLimbSticker(in: ctx, deco, from: rightShoulder, to: rPos, alpha: 1) }
+            }
+        }
         // Left arm
-        if gamepad ? physics.gamepad.leftLift < 0.055 : (lDist < 6.0 && !physics.leftPawOnMouse && !physics.leftPawTyping) {
+        if leftSticker != nil {
+            // drawn above as a limb sticker
+        } else if leftIdle {
             if idleAlpha > 0.01 {
                 ctx.saveGState()
                 if !outlineOnly && idleAlpha < 0.995 { ctx.setAlpha(idleAlpha) }
@@ -5105,7 +5180,9 @@ enum CatRenderer {
         }
 
         // Right arm
-        if gamepad ? physics.gamepad.rightLift < 0.055 : (rDist < 6.0 && !physics.rightPawTyping) {
+        if rightSticker != nil {
+            // drawn above as a limb sticker
+        } else if rightIdle {
             if idleAlpha > 0.01 {
                 ctx.saveGState()
                 if !outlineOnly && idleAlpha < 0.995 { ctx.setAlpha(idleAlpha) }
@@ -5131,6 +5208,29 @@ enum CatRenderer {
                 outlineOnly: outlineOnly
             )
         }
+    }
+
+    /// Draws an upright limb PNG (top = shoulder, bottom = paw) pointing from `from` to `to`, paw pinned at `to`.
+    /// Photo limbs look wrong when stretched thin, so the length stays within ±15% of the image's own proportions;
+    /// a long reach starts the limb out of the torso fur instead of at the shoulder.
+    private static func drawLimbSticker(in ctx: CGContext, _ deco: SkinDecoration, from: CGPoint, to: CGPoint, alpha: CGFloat) {
+        let w = CGFloat(deco.image.width), h = CGFloat(deco.image.height)
+        let dx = to.x - from.x, dy = to.y - from.y
+        let reach = max(1, hypot(dx, dy))
+        let natural = h * 0.5 * deco.scale
+        let length = min(max(reach, natural * 0.85), natural * 1.15) + deco.offsetY
+        let start = CGPoint(x: to.x - dx / reach * length, y: to.y - dy / reach * length)
+        ctx.saveGState()
+        if alpha < 0.995 { ctx.setAlpha(alpha) }
+        ctx.translateBy(x: start.x, y: start.y)
+        ctx.rotate(by: atan2(dy, dx) - .pi / 2 + deco.rotation * .pi / 180)
+        ctx.translateBy(x: deco.offsetX, y: 0)
+        ctx.scaleBy(x: 0.5 * deco.scale, y: length / h)
+        ctx.translateBy(x: 0, y: h)
+        ctx.scaleBy(x: 1, y: -1)
+        ctx.interpolationQuality = .high
+        ctx.draw(deco.image, in: CGRect(x: -w * 0.5, y: 0, width: w, height: h))
+        ctx.restoreGState()
     }
 
     /// Signature tucked sitting front legs (black with mint lines OR colour-point cream-to-chocolate socks!)
@@ -9642,7 +9742,7 @@ enum CatRenderer {
 
         if !skin.decorations.isEmpty {
             drawDecorations(in: ctx, seatX: rumpCenterX, seatY: torsoBottomY, head: headCenter, physics: physics, skin: skin,
-                            tailTipOverride: tailTip, anchors: [.tailTip])
+                            tailTipOverride: tailTip, anchors: [.tailTip, .tail])
         }
 
         // 2. Dangling hind legs emerging from the lower belly hem
@@ -9984,7 +10084,7 @@ enum CatRenderer {
         if !skin.decorations.isEmpty {
             let dragNeck = CGPoint(x: headCenter.x + hipLagX * 0.08, y: headCenter.y + 36.0 * hs)
             drawDecorations(in: ctx, seatX: rumpCenterX, seatY: torsoBottomY, head: headCenter, physics: physics, skin: skin,
-                            neckOverride: dragNeck, tailTipOverride: tailTip, anchors: [.neck, .face, .headTop])
+                            neckOverride: dragNeck, tailTipOverride: tailTip, anchors: [.body, .neck, .face, .headTop])
         }
         // 8. Auto-worn 2.5D headphones & floating music notes stay on the cat's head while dragged!
         if physics.musicIntensity > 0.01 {

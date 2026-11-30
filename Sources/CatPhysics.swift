@@ -1818,7 +1818,7 @@ struct SkinColor: Hashable {
 enum SkinSpace: String { case head, skull, body, tail, leftEar, rightEar, leftArm, rightArm, hindLeg }
 enum SkinBuild: String { case standard, sleek }
 enum SkinHeadSurface: String { case dome, plane }
-enum SkinAnchorPoint: String { case headTop, face, neck, tailTip }
+enum SkinAnchorPoint: String { case headTop, face, neck, tailTip, tail, body, leftArm, rightArm, hindLeg }
 enum SkinRenderStyle: String { case standard, douni, dazed, beagle }
 enum SkinTypingStyle: String { case standard, douni }
 
@@ -1863,10 +1863,14 @@ struct SkinPartGradient: Hashable {
     var stop: CGFloat = 0.5
 }
 
+/// Optional expression slot: only the stickers matching the cat's current state are drawn.
+enum SkinDecorationState: String { case idle, active, eyesClosed }
+
 struct SkinDecoration {
     var image: CGImage
     var anchor: SkinAnchorPoint
     var offsetX: CGFloat = 0, offsetY: CGFloat = 0, scale: CGFloat = 1, rotation: CGFloat = 0 // degrees
+    var state: SkinDecorationState? = nil
 }
 
 struct SkinPartTexture {
@@ -2315,15 +2319,23 @@ struct SkinSpec {
                 }
                 let image = predecodeCGImage(rawImage)
                 guard let anchorName = d["anchor"] as? String, !anchorName.isEmpty else {
-                    throw fail(L("\(f).anchor 必须是 headTop / face / neck / tailTip 之一", "\(f).anchor must be one of headTop / face / neck / tailTip", "\(f).anchor должно быть одним из headTop / face / neck / tailTip"))
+                    throw fail(L("\(f).anchor 必须是 headTop / face / neck / tailTip / tail / body / leftArm / rightArm / hindLeg 之一",
+                                 "\(f).anchor must be one of headTop / face / neck / tailTip / tail / body / leftArm / rightArm / hindLeg",
+                                 "\(f).anchor должно быть одним из headTop / face / neck / tailTip / tail / body / leftArm / rightArm / hindLeg"))
                 }
                 guard let anchor = SkinAnchorPoint(rawValue: anchorName) else { continue }
                 let offsetX = try number(d["offsetX"], "\(f).offsetX", -120, 120, 0)
                 let offsetY = try number(d["offsetY"], "\(f).offsetY", -120, 120, 0)
                 let scale = try number(d["scale"], "\(f).scale", 0.05, 4, 1)
                 let rotation = try number(d["rotation"], "\(f).rotation", -180, 180, 0)
+                var state: SkinDecorationState? = nil
+                if let stateAny = d["state"], !isNull(stateAny) {
+                    guard let stateName = stateAny as? String else { throw fail(L("\(f).state 必须是 idle / active / eyesClosed 之一", "\(f).state must be one of idle / active / eyesClosed", "\(f).state должно быть одним из idle / active / eyesClosed")) }
+                    guard let parsed = SkinDecorationState(rawValue: stateName) else { continue }
+                    state = parsed
+                }
                 spec.decorations.append(SkinDecoration(image: image, anchor: anchor, offsetX: offsetX, offsetY: offsetY,
-                                                       scale: scale, rotation: rotation))
+                                                       scale: scale, rotation: rotation, state: state))
             }
         }
 

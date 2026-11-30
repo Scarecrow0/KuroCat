@@ -3805,11 +3805,38 @@ private:
         cairo_pattern_destroy(pat);
     }
 
+    // Typing toggles paw flags on every key; hold "active" briefly so expression stickers don't flicker.
+    // physics.time restarts whenever a new CatPhysics is created (previews), so a far-future deadline is reset.
+    static SkinDecorationState decorationState(const CatPhysics& physics, const SkinSpec& skin) {
+        static float activeUntil = -1.0f;
+        bool available[4] = {false, false, false, false};
+        bool any = false;
+        for (const SkinDecoration& d : skin.decorations)
+            if (d.state != SkinDecorationState::Any) { available[(int)d.state] = true; any = true; }
+        if (!any) return SkinDecorationState::Any;
+        bool busy = physics.leftPawTyping || physics.rightPawTyping || physics.huntIntensity.value > 0.3f ||
+                    physics.musicIntensity > 0.3f || physics.scruffDrag.value > 0.3f || physics.petBodyIntensity > 0.35f;
+        if (busy) activeUntil = physics.time + 1.2f;
+        if (physics.time < activeUntil - 5.0f) activeUntil = -1.0f;
+        bool active = physics.time < activeUntil;
+        SkinDecorationState order[5];
+        int n = 0;
+        if (physics.effectiveEyeClosure() > 0.5f) order[n++] = SkinDecorationState::EyesClosed;
+        if (active) order[n++] = SkinDecorationState::Active;
+        order[n++] = SkinDecorationState::Idle;
+        order[n++] = SkinDecorationState::Active;
+        order[n++] = SkinDecorationState::EyesClosed;
+        for (int i = 0; i < n; ++i) if (available[(int)order[i]]) return order[i];
+        return SkinDecorationState::Any;
+    }
+
     static void drawDecorations(cairo_t* cr, float seatX, float seatY, Pt head, const CatPhysics& physics, const SkinSpec& skin,
                                 const Pt* neckOverride = nullptr, const Pt* tailTipOverride = nullptr, int anchorMask = 0xF) {
         float yawRad = physics.headYaw.value * kurorig::YawPerUnit, pitchRad = physics.headPitch.value * kurorig::PitchPerUnit;
+        SkinDecorationState shownState = decorationState(physics, skin);
         for (const SkinDecoration& d : skin.decorations) {
             if ((anchorMask & anchorBit(d.anchor)) == 0) continue;
+            if (d.state != SkinDecorationState::Any && d.state != shownState) continue;
             cairo_surface_t* img = decorationSurface(d);
             if (!img) continue;
             Pt at;

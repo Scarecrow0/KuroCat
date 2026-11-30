@@ -30,6 +30,8 @@ enum class SkinSpace : int { Head = 0, Skull, Body, Tail, LeftEar, RightEar, Lef
 enum class SkinBuild : int { Standard = 0, Sleek };
 enum class SkinHeadSurface : int { Dome = 0, Plane };
 enum class SkinAnchorPoint : int { HeadTop = 0, Face, Neck, TailTip };
+// Optional expression slot: only the stickers matching the cat's current state are drawn.
+enum class SkinDecorationState : int { Any = 0, Idle, Active, EyesClosed };
 enum class SkinRenderStyle : int { Standard = 0, Douni, Dazed, Beagle };
 enum class SkinTypingStyle : int { Standard = 0, Douni };
 
@@ -79,6 +81,7 @@ struct SkinDecoration {
     int pixelWidth = 0, pixelHeight = 0;
     SkinAnchorPoint anchor = SkinAnchorPoint::HeadTop;
     float offsetX = 0, offsetY = 0, scale = 1, rotation = 0; // rotation in degrees
+    SkinDecorationState state = SkinDecorationState::Any;
     mutable std::shared_ptr<void> nativeImage; // decoded platform image cache (cairo surface / GDI+ bitmap)
 };
 
@@ -741,6 +744,15 @@ inline bool SkinSpec::parse(const std::string& bytes, SkinSpec& out, std::string
             if (!ok) continue;
             if (!number(c, d.get("offsetX"), f + ".offsetX", -120, 120, deco.offsetX) || !number(c, d.get("offsetY"), f + ".offsetY", -120, 120, deco.offsetY) ||
                 !number(c, d.get("scale"), f + ".scale", 0.05, 4, deco.scale) || !number(c, d.get("rotation"), f + ".rotation", -180, 180, deco.rotation)) { error = c.error; return false; }
+            if (const Value* st = d.get("state")) {
+                if (st->type != Value::JNull) {
+                    if (st->type != Value::JString) { error = f + kuro_i18n::tr(".state 必须是 idle / active / eyesClosed 之一", ".state must be one of idle / active / eyesClosed", ".state должно быть одним из idle / active / eyesClosed"); return false; }
+                    if (st->s == "idle") deco.state = SkinDecorationState::Idle;
+                    else if (st->s == "active") deco.state = SkinDecorationState::Active;
+                    else if (st->s == "eyesClosed") deco.state = SkinDecorationState::EyesClosed;
+                    else continue;
+                }
+            }
             s.decorations.push_back(std::move(deco));
         }
     }
