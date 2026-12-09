@@ -4212,6 +4212,16 @@ enum CatRenderer {
 
     // MARK: - 2.5D Head Features (Luminous Eyes & Whiskers)
 
+    /// A face sticker with an expression `state` replaces the whole head (image-based skins);
+    /// headphones are then fitted to that sticker instead of the hidden vector head.
+    private static func headReplacementFit(_ skin: SkinSpec) -> (centerY: CGFloat, scaleX: CGFloat, scaleY: CGFloat)? {
+        guard let head = skin.decorations.first(where: { $0.anchor == .face && $0.state != nil }) else { return nil }
+        let width = CGFloat(head.image.width) * 0.5 * head.scale
+        let height = CGFloat(head.image.height) * 0.5 * head.scale
+        // Fluffy sticker heads are taller than the vector head: lift the band over the crown between the ears.
+        return (4 + head.offsetY - height * 0.02, width * 0.42 / 43, height * 0.50 / 43)
+    }
+
     private static func drawMusicHeadphones(
         in ctx: CGContext,
         center: CGPoint,
@@ -4228,9 +4238,15 @@ enum CatRenderer {
         ctx.rotate(by: physics.headTilt.value)
         let hs = skin.shape.headScale
         if hs != 1 { ctx.scaleBy(x: hs, y: hs) }
+        let fit = headReplacementFit(skin)
+        if let fit {
+            let yawRad = physics.headYaw.value * KuroRig.yawPerUnit
+            ctx.translateBy(x: 0, y: fit.centerY)
+            ctx.scaleBy(x: fit.scaleX * max(0.55, cos(yawRad)), y: fit.scaleY)
+        }
         ctx.setAlpha(pop)
 
-        let cf = skin.shape.cheekFullness
+        let cf = fit == nil ? skin.shape.cheekFullness : 1
         let yawShift = physics.headYaw.value * 2.5
         let earX = 43.0 * cf
         let earY: CGFloat = 2.0
