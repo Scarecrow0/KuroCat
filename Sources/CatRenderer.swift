@@ -4214,12 +4214,12 @@ enum CatRenderer {
 
     /// A face sticker with an expression `state` replaces the whole head (image-based skins);
     /// headphones are then fitted to that sticker instead of the hidden vector head.
-    private static func headReplacementFit(_ skin: SkinSpec) -> (centerY: CGFloat, scaleX: CGFloat, scaleY: CGFloat)? {
+    private static func headReplacementFit(_ skin: SkinSpec) -> (anchorY: CGFloat, scaleX: CGFloat, scaleY: CGFloat, lift: CGFloat)? {
         guard let head = skin.decorations.first(where: { $0.anchor == .face && $0.state != nil }) else { return nil }
         let width = CGFloat(head.image.width) * 0.5 * head.scale
         let height = CGFloat(head.image.height) * 0.5 * head.scale
         // Fluffy sticker heads are taller than the vector head: lift the band over the crown between the ears.
-        return (4 + head.offsetY - height * 0.02, width * 0.42 / 43, height * 0.50 / 43)
+        return (4 + head.offsetY, width * 0.42 / 43, height * 0.50 / 43, -height * 0.02)
     }
 
     private static func drawMusicHeadphones(
@@ -4234,20 +4234,26 @@ enum CatRenderer {
         if pop < 0.01 { return }
 
         ctx.saveGState()
-        ctx.translateBy(x: center.x, y: center.y + (1.0 - pop) * -14.0)
-        ctx.rotate(by: physics.headTilt.value)
         let hs = skin.shape.headScale
-        if hs != 1 { ctx.scaleBy(x: hs, y: hs) }
         let fit = headReplacementFit(skin)
         if let fit {
-            let yawRad = physics.headYaw.value * KuroRig.yawPerUnit
-            ctx.translateBy(x: 0, y: fit.centerY)
-            ctx.scaleBy(x: fit.scaleX * max(0.55, cos(yawRad)), y: fit.scaleY)
+            // Same anchor, tilt and turn squeeze as drawDecorations uses for the face sticker.
+            let yawRad = physics.headYaw.value * KuroRig.yawPerUnit, pitchRad = physics.headPitch.value * KuroRig.pitchPerUnit
+            let at = headPoint(CGPoint(x: 0, y: fit.anchorY), skull: false, skin: skin, head: center, physics: physics)
+            ctx.translateBy(x: at.x, y: at.y + (1.0 - pop) * -14.0)
+            ctx.rotate(by: physics.headTilt.value)
+            ctx.scaleBy(x: hs * max(0.55, cos(yawRad)), y: hs * max(0.70, cos(pitchRad)))
+            ctx.translateBy(x: 0, y: fit.lift)
+            ctx.scaleBy(x: fit.scaleX, y: fit.scaleY)
+        } else {
+            ctx.translateBy(x: center.x, y: center.y + (1.0 - pop) * -14.0)
+            ctx.rotate(by: physics.headTilt.value)
+            if hs != 1 { ctx.scaleBy(x: hs, y: hs) }
         }
         ctx.setAlpha(pop)
 
         let cf = fit == nil ? skin.shape.cheekFullness : 1
-        let yawShift = physics.headYaw.value * 2.5
+        let yawShift = fit == nil ? physics.headYaw.value * 2.5 : 0
         let earX = 43.0 * cf
         let earY: CGFloat = 2.0
         let crownY: CGFloat = -36.5
