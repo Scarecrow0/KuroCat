@@ -1883,7 +1883,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }.resume()
     }
 
+    /// Builds from the sticker-skins branch set this in Info.plist (build.sh): an official release would replace
+    /// the app and drop the bundled skins and sticker features, so never offer one.
+    private static var skipsOfficialUpdates: Bool {
+        Bundle.main.object(forInfoDictionaryKey: "KuroCatSkipOfficialUpdates") as? Bool ?? false
+    }
+
     private func checkForUpdates(manual: Bool) {
+        if Self.skipsOfficialUpdates {
+            if manual {
+                showInfoAlert(
+                    title: L("这是自定义版本", "Custom Build", "Пользовательская сборка"),
+                    message: L("这个 KuroCat 由 sticker-skins 分支编译，内置了狸花猫（照片款）和白博美皮肤。安装官方更新会替换掉它，内置皮肤和贴纸功能都会失效。\n\n如需更新，请从 https://github.com/Scarecrow0/KuroCat 拉取 feat/sticker-skins 分支后重新运行 ./build.sh。",
+                               "This KuroCat was built from the sticker-skins branch with the bundled tabby and Pomeranian skins. Installing an official update would replace it and the bundled skins and sticker features would stop working.\n\nTo update, pull the feat/sticker-skins branch from https://github.com/Scarecrow0/KuroCat and run ./build.sh again.",
+                               "Эта сборка KuroCat собрана из ветки sticker-skins со встроенными скинами. Официальное обновление заменит её, и встроенные скины и стикеры перестанут работать.\n\nЧтобы обновиться, скачайте ветку feat/sticker-skins из https://github.com/Scarecrow0/KuroCat и снова запустите ./build.sh."))
+            }
+            return
+        }
         if isCheckingUpdates {
             if manual { pendingManualUpdateCheck = true }
             return

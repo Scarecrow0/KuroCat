@@ -12,6 +12,8 @@ echo "==> Building ${APP_NAME}.app..."
 mkdir -p "$MACOS_DIR" "$RES_DIR"
 
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
+# sticker-skins branch build: official releases would replace it and drop the bundled skins
+/usr/libexec/PlistBuddy -c "Add :KuroCatSkipOfficialUpdates bool true" "$CONTENTS/Info.plist"
 # Localized Info.plist strings (permission prompt text) for zh-Hans / en / ru.
 for lproj in "$ROOT"/Resources/*.lproj; do
     [ -d "$lproj" ] && cp -R "$lproj" "$RES_DIR/"
